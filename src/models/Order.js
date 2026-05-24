@@ -7,7 +7,6 @@ const orderDetailSchema = new mongoose.Schema(
     actualRate: { type: Number, required: true, min: 0 },
     offerRate: { type: Number, required: true, min: 0 },
   },
-  { _id: false }
 )
 
 const orderSchema = new mongoose.Schema(
@@ -24,7 +23,6 @@ const orderSchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
-    orderDate: { type: String, required: true, trim: true },
     status: { type: String, required: true, trim: true },
     service: { type: String, required: true, trim: true },
     paymentStatus: { type: String, required: true, trim: true },

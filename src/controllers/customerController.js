@@ -18,10 +18,10 @@ export async function getCustomers(req, res, next) {
 
 export async function createCustomer(req, res, next) {
   try {
-    const { name, email, phone, city, joined, customerId } = req.body
+    const { name, email, phone, city, customerId } = req.body
 
-    if (!name || !email || !phone || !city || !joined) {
-      return res.status(400).json({ message: 'name, email, phone, city, and joined are required' })
+    if (!name || !email || !phone || !city) {
+      return res.status(400).json({ message: 'name, email, phone, and city are required' })
     }
 
     const customer = await Customer.create({
@@ -30,7 +30,6 @@ export async function createCustomer(req, res, next) {
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
       city: city.trim(),
-      joined: joined.trim(),
     })
 
     res.status(201).json(formatCustomer(customer.toObject(), 0))
@@ -38,6 +37,37 @@ export async function createCustomer(req, res, next) {
     if (error.code === 11000) {
       return res.status(409).json({ message: 'Customer ID already exists' })
     }
+    next(error)
+  }
+}
+
+export async function updateCustomer(req, res, next) {
+  try {
+    const { customerId } = req.params
+    const { name, email, phone, city } = req.body
+
+    if (!name || !email || !phone || !city) {
+      return res.status(400).json({ message: 'name, email, phone, and city are required' })
+    }
+
+    const customer = await Customer.findOneAndUpdate(
+      { customerId },
+      {
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        phone: phone.trim(),
+        city: city.trim(),
+      },
+      { new: true, runValidators: true }
+    ).lean()
+
+    if (!customer) {
+      return res.status(404).json({ message: 'Customer not found' })
+    }
+
+    const ordersCount = await Order.countDocuments({ customerId })
+    res.json(formatCustomer(customer, ordersCount))
+  } catch (error) {
     next(error)
   }
 }
