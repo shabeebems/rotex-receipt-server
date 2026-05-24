@@ -1,10 +1,7 @@
 import Customer from '../models/Customer.js'
 import Order from '../models/Order.js'
 import { formatOrder, generateOrderId } from '../utils/helpers.js'
-
-function sumRates(orderDetails, field) {
-  return orderDetails.reduce((total, item) => total + Number(item[field] || 0), 0)
-}
+import { normalizeOrderDetails, sumRates } from '../utils/orderDetails.js'
 
 export async function getOrders(req, res, next) {
   try {
@@ -20,7 +17,6 @@ export async function createOrder(req, res, next) {
     const {
       customerId,
       orderId,
-      orderDate,
       status,
       service,
       paymentStatus,
@@ -29,14 +25,10 @@ export async function createOrder(req, res, next) {
       orderDetails,
     } = req.body
 
-    if (!customerId || !orderDate || !status || !service || !paymentStatus) {
+    if (!customerId || !status || !service || !paymentStatus) {
       return res.status(400).json({
-        message: 'customerId, orderDate, status, service, and paymentStatus are required',
+        message: 'customerId, status, service, and paymentStatus are required',
       })
-    }
-
-    if (!Array.isArray(orderDetails) || orderDetails.length === 0) {
-      return res.status(400).json({ message: 'At least one order detail is required' })
     }
 
     const customer = await Customer.findOne({ customerId: customerId.trim() })
@@ -44,34 +36,23 @@ export async function createOrder(req, res, next) {
       return res.status(404).json({ message: 'Customer not found' })
     }
 
-    const normalizedDetails = orderDetails.map((item) => ({
-      resumeName: item.resumeName?.trim(),
-      templateCode: item.templateCode?.trim(),
-      actualRate: Number(item.actualRate),
-      offerRate: Number(item.offerRate),
-    }))
-
-    for (const item of normalizedDetails) {
-      if (!item.resumeName || !item.templateCode || Number.isNaN(item.actualRate) || Number.isNaN(item.offerRate)) {
-        return res.status(400).json({
-          message: 'Each order detail needs resumeName, templateCode, actualRate, and offerRate',
-        })
-      }
+    const { normalized, error } = normalizeOrderDetails(orderDetails)
+    if (error) {
+      return res.status(400).json({ message: error })
     }
 
-    const computedActual = sumRates(normalizedDetails, 'actualRate')
-    const computedOffer = sumRates(normalizedDetails, 'offerRate')
+    const computedActual = sumRates(normalized, 'actualRate')
+    const computedOffer = sumRates(normalized, 'offerRate')
 
     const order = await Order.create({
       orderId: orderId?.trim() || generateOrderId(),
       customerId: customerId.trim(),
-      orderDate: orderDate.trim(),
       status: status.trim(),
       service: service.trim(),
       paymentStatus: paymentStatus.trim(),
       actualPrice: actualPrice != null ? Number(actualPrice) : computedActual,
       offerPrice: offerPrice != null ? Number(offerPrice) : computedOffer,
-      orderDetails: normalizedDetails,
+      orderDetails: normalized,
     })
 
     res.status(201).json(formatOrder(order.toObject()))
@@ -79,6 +60,62 @@ export async function createOrder(req, res, next) {
     if (error.code === 11000) {
       return res.status(409).json({ message: 'Order ID already exists' })
     }
+    next(error)
+  }
+}
+
+export async function updateOrder(req, res, next) {
+  try {
+    const { orderId } = req.params
+    const {
+      customerId,
+      status,
+      service,
+      paymentStatus,
+      actualPrice,
+      offerPrice,
+      orderDetails,
+    } = req.body
+
+    if (!customerId || !status || !service || !paymentStatus) {
+      return res.status(400).json({
+        message: 'customerId, status, service, and paymentStatus are required',
+      })
+    }
+
+    const customer = await Customer.findOne({ customerId: customerId.trim() })
+    if (!customer) {
+      return res.status(404).json({ message: 'Customer not found' })
+    }
+
+    const { normalized, error } = normalizeOrderDetails(orderDetails)
+    if (error) {
+      return res.status(400).json({ message: error })
+    }
+
+    const computedActual = sumRates(normalized, 'actualRate')
+    const computedOffer = sumRates(normalized, 'offerRate')
+
+    const order = await Order.findOneAndUpdate(
+      { orderId },
+      {
+        customerId: customerId.trim(),
+        status: status.trim(),
+        service: service.trim(),
+        paymentStatus: paymentStatus.trim(),
+        actualPrice: actualPrice != null ? Number(actualPrice) : computedActual,
+        offerPrice: offerPrice != null ? Number(offerPrice) : computedOffer,
+        orderDetails: normalized,
+      },
+      { new: true, runValidators: true }
+    ).lean()
+
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found' })
+    }
+
+    res.json(formatOrder(order))
+  } catch (error) {
     next(error)
   }
 }

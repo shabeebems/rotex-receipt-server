@@ -12,7 +12,6 @@ const customerSchema = new mongoose.Schema(
     email: { type: String, required: true, trim: true, lowercase: true },
     phone: { type: String, required: true, trim: true },
     city: { type: String, required: true, trim: true },
-    joined: { type: String, required: true, trim: true },
   },
   { timestamps: true }
 )
