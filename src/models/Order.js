@@ -18,6 +18,8 @@ const orderSchema = new mongoose.Schema(
       trim: true,
     },
     customerId: {
+      // Stores the human-readable Customer.customerId code (e.g. RTX12345678).
+      // Legacy records may still contain a MongoDB ObjectId string.
       type: String,
       required: true,
       trim: true,

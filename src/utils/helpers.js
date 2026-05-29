@@ -1,6 +1,5 @@
 export function formatCustomer(customer, ordersCount = 0) {
   return {
-    id: customer.customerId,
     customerId: customer.customerId,
     name: customer.name,
     email: customer.email,
@@ -17,10 +16,13 @@ function resolveCreatedAt(doc) {
   return null
 }
 
-export function formatOrder(order) {
+export function formatOrder(order, legacyCustomerIdMap = {}) {
+  const rawCustomerId = order.customerId?.toString?.() ?? String(order.customerId ?? '')
+  const customerId = legacyCustomerIdMap[rawCustomerId] ?? rawCustomerId
+
   return {
     orderId: order.orderId,
-    customerId: order.customerId,
+    customerId,
     createdAt: resolveCreatedAt(order),
     status: order.status,
     service: order.service,
